@@ -10,6 +10,7 @@ class SettingsViewModel: ObservableObject {
     @Published var allowDeletionsAfterSynchronization: DeletionOptions = .none
     @Published var allowManualDeletions: DeletionOptions = .filesAndAssociatedPackages
     @Published var promptForJamfProInstances = false
+    @Published var includeAppsAndEbooks = false
 
     init() {
         loadSettings()
@@ -19,11 +20,13 @@ class SettingsViewModel: ObservableObject {
         allowDeletionsAfterSynchronization = userSettings.allowDeletionsAfterSynchronization
         allowManualDeletions = userSettings.allowManualDeletions
         promptForJamfProInstances = userSettings.promptForJamfProInstances
+        includeAppsAndEbooks = userSettings.includeAppsAndEbooks
     }
 
     func saveSettings() {
         userSettings.allowDeletionsAfterSynchronization = allowDeletionsAfterSynchronization
         userSettings.allowManualDeletions = allowManualDeletions
         userSettings.promptForJamfProInstances = promptForJamfProInstances
+        userSettings.includeAppsAndEbooks = includeAppsAndEbooks
     }
 }

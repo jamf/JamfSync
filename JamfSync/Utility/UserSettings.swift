@@ -24,6 +24,7 @@ class UserSettings {
     private let allowManualDeletionsKey = "allowManualDeletions"
     private let promptForJamfProInstancesKey = "promptForJamfProInstances"
     private let distributionPointUsernamesKey = "distributionPointUsernames"
+    private let includeAppsAndEbooksKey = "includeAppsAndEbooks"
 
     init() {
         UserDefaults.standard.register(defaults: [
@@ -33,7 +34,8 @@ class UserSettings {
             allowDeletionsAfterSynchronizationKey: DeletionOptions.none.rawValue,
             allowManualDeletionsKey: DeletionOptions.filesAndAssociatedPackages.rawValue,
             promptForJamfProInstancesKey: false,
-            distributionPointUsernamesKey: [:]
+            distributionPointUsernamesKey: [:],
+            includeAppsAndEbooksKey: false
             ])
     }
 
@@ -88,5 +90,11 @@ class UserSettings {
     var distributionPointUsernames: [String: String] {
         get { return UserDefaults.standard.object(forKey: distributionPointUsernamesKey) as? [String: String] ?? [:] }
         set(value) { UserDefaults.standard.set(value, forKey: distributionPointUsernamesKey) }
+    }
+
+    /// Whether in-house app and eBook files are synchronized along with packages in the user interface. The command line uses its own argument instead.
+    var includeAppsAndEbooks: Bool {
+        get { return UserDefaults.standard.bool(forKey: includeAppsAndEbooksKey) }
+        set(value) { UserDefaults.standard.set(value, forKey: includeAppsAndEbooksKey) }
     }
 }

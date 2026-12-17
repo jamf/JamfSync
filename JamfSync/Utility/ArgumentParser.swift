@@ -67,6 +67,9 @@ class ArgumentParser: NSObject {
             case "-dr", "--dryRun", "-dryRun":
                 dryRun = true
                 someArgumentsPassed = true
+            case "-ia", "--includeAppsAndEbooks", "-includeAppsAndEbooks":
+                includeAppsAndEbooks = true
+                someArgumentsPassed = true
         case "-NSDocumentRevisionsDebugMode":
                 _ = processStringArg(&i)
             default:
@@ -91,7 +94,7 @@ class ArgumentParser: NSObject {
         print("      keychain in order to synchronize via command line arguments.")
         print("")
         print("Usage:")
-        print("\t\"/Applications/Jamf Sync.app/Contents/MacOS/Jamf Sync\" [(-s | --srcDp) <name>] [(-d | --dstDp) <name>] [(-f | --forceSync)] [(-r | --removeFilesNotOnSource)] [(-rp | --removePackagesNotOnSource)] [-p | --progress]")
+        print("\t\"/Applications/Jamf Sync.app/Contents/MacOS/Jamf Sync\" [(-s | --srcDp) <name>] [(-d | --dstDp) <name>] [(-f | --forceSync)] [(-r | --removeFilesNotOnSource)] [(-rp | --removePackagesNotOnSource)] [(-ia | --includeAppsAndEbooks)] [-p | --progress]")
         print("\t\"/Applications/Jamf Sync.app/Contents/MacOS/Jamf Sync\" [-h | --help]")
         print("\t\"/Applications/Jamf Sync.app/Contents/MacOS/Jamf Sync\" [-v | --version]")
         print("")
@@ -102,6 +105,7 @@ class ArgumentParser: NSObject {
         print("\t-rp --removePackagesNotOnSource:\t\tDelete packages on the destination's Jamf Pro instance that are not on the source. No delete is done if ommitted.")
         print("\t-p --progress:\t\tShow the progress of files being copied.")
         print("\t-dr --dryRun:\t\tGo through the motions and show what would be done, but don't actually do anything.")
+        print("\t-ia --includeAppsAndEbooks:\t\tAlso synchronize in-house app (.ipa) and eBook (.epub, .pdf, .ibooks) files between Jamf Cloud distribution points and folders. These files are never deleted from the destination. Jamf Pro only keeps files whose names match existing app or eBook records.")
         print("\t-v --version:\t\tDisplay the version number and build number.")
         print("\t-h --help:\t\tShows this help text.")
         print("NOTE: If a distribution point name is the same on multiple Jamf Pro instances, use \"dpName:jamfProName\" for the name.")

@@ -88,18 +88,28 @@ class DistributionPoint: Identifiable {
     /// Indicates if a file will be deleted by removing it from the corresponding package from the Jamf Pro server
     var deleteByRemovingPackage = false
 
-    /// The file extensions of in-house mobile device app and eBook files
+    /// The file extensions of in-house mobile device app and eBook files. These match the extensions that Jamf Pro uses to identify these files on a cloud distribution point.
     static let appAndEbookExtensions = ["ipa", "epub", "pdf", "ibooks"]
 
-    /// Indicates whether in-house app and eBook files should be included along with packages
+    /// Indicates whether in-house app and eBook files should be included along with packages. This is off by default and is set from the user setting or the command line argument.
     var includeAppAndEbookFiles = false
 
-    /// Indicates whether this type of distribution point can host in-house app and eBook files
+    /// Indicates whether this type of distribution point can host in-house app and eBook files. This should be set to true by distribution points that can.
     var supportsAppAndEbookFiles = false
 
-    /// Returns whether the file is an in-house app or eBook file
+    /// Returns whether the file is an in-house app or eBook file, based on its extension (case insensitive).
+    /// - Parameters:
+    ///     - name: The name of the file
+    /// - Returns: Returns true if the file has an in-house app or eBook extension, otherwise false.
     static func isAppOrEbookFile(name: String) -> Bool {
-        return false
+        let fileExtension = URL(fileURLWithPath: name).pathExtension.lowercased()
+        return appAndEbookExtensions.contains(fileExtension)
+    }
+
+    /// Returns whether in-house app and eBook files should be listed and transferred for this distribution point.
+    /// - Returns: Returns true if they were requested and this type of distribution point can host them, otherwise false.
+    func acceptsAppAndEbookFiles() -> Bool {
+        return includeAppAndEbookFiles && supportsAppAndEbookFiles
     }
 
     /// Initialize the class.
@@ -265,7 +275,7 @@ class DistributionPoint: Identifiable {
     /// Convenience function for distribution points to use when retrieving files from a local directory.
     /// - Parameters:
     ///     - localPath: The path to the local directory containing the files for the distribution point.
-    ///     - limitFileTypes: Indicates whether the files should be limited to just valid distribution point files (pkg, dmg, zip)
+    ///     - limitFileTypes: Indicates whether the files should be limited to just valid distribution point files (pkg, dmg, zip, plus in-house app and eBook files when accepted)
     func retrieveLocalFileList(localPath: String, limitFileTypes: Bool = true) async throws {
         let directoryContents = try fileManager.contentsOfDirectory(at: URL(fileURLWithPath: localPath), includingPropertiesForKeys: nil
         )
@@ -334,11 +344,12 @@ class DistributionPoint: Identifiable {
     }
 
     /// Returns a list of files that are on this distribution point but are not on the source distribution point.
+    /// In-house app and eBook files are never included, since removing one breaks its deployment in Jamf Pro.
     ///  - Parameters:
     ///     - srcDp: The source distribution point to check for missing files.
     ///   - Returns: Returns a list of files that are on this distribution point but not on the source distribution point.
     func filesToRemove(srcDp: DistributionPoint) -> [DpFile] {
-        return dpFiles.files.filter { return srcDp.dpFiles.findDpFile(name: $0.name) == nil }
+        return dpFiles.files.filter { return srcDp.dpFiles.findDpFile(name: $0.name) == nil && !DistributionPoint.isAppOrEbookFile(name: $0.name) }
     }
 
     // MARK: - Private functions
@@ -449,6 +460,9 @@ class DistributionPoint: Identifiable {
     }
 
     func isAcceptableForDp(url: URL) -> Bool {
+        if DistributionPoint.isAppOrEbookFile(name: url.lastPathComponent) {
+            return acceptsAppAndEbookFiles() && !isFluffy(url: url) // Include in-house app and eBook files only when requested and supported, and never directories
+        }
         guard url.pathExtension != "dmg" else { return true } // Include .dmg files
         guard !url.lastPathComponent.hasSuffix(".pkg.zip") && !url.lastPathComponent.hasSuffix(".mpkg.zip") else { return true } // Include zip files that have ".pkg.zip" or ".mpkg.zip"
         guard url.pathExtension == "pkg" || url.pathExtension == "mpkg" else { return false } // Exclude if not ".pkg" or ".mpkg"
@@ -471,8 +485,22 @@ class DistributionPoint: Identifiable {
         } else {
             filesToSync = filesToSynchronizeSelected(selectedItems: selectedItems, dstDp: dstDp, forceSync: forceSync)
         }
-        return filesToSync
+        return filesSupportedByDst(files: filesToSync, dstDp: dstDp)
    }
+
+    /// Removes in-house app and eBook files from the list when the destination distribution point won't accept them.
+    /// - Parameters:
+    ///     - files: The files to synchronize
+    ///     - dstDp: The destination distribution point
+    /// - Returns: Returns the files that the destination distribution point accepts.
+    private func filesSupportedByDst(files: [DpFile], dstDp: DistributionPoint) -> [DpFile] {
+        guard !dstDp.acceptsAppAndEbookFiles() else { return files }
+        return files.filter { file in
+            guard DistributionPoint.isAppOrEbookFile(name: file.name) else { return true }
+            LogManager.shared.logMessage(message: "Skipping file \(file.name) because \(dstDp.selectionName()) does not accept in-house app or eBook files", level: .verbose)
+            return false
+        }
+    }
 
     private func filesToSynchronizeAll(dstDp: DistributionPoint, forceSync: Bool) -> [DpFile] {
         if forceSync {
@@ -515,6 +543,11 @@ class DistributionPoint: Identifiable {
 
     private func addOrUpdatePackageInJamfPro(dpFile: DpFile, jamfProInstance: JamfProInstance?, dryRun: Bool) async throws {
         guard let jamfProInstance else { return }
+        guard !DistributionPoint.isAppOrEbookFile(name: dpFile.name) else {
+            // Jamf Pro links in-house app and eBook files to their existing records by file name, so a package record must not be created for them
+            LogManager.shared.logMessage(message: "Skipping the package record for \(dpFile.name) because it is an in-house app or eBook file", level: .verbose, dryRun: dryRun)
+            return
+        }
         let checksum = try await retrieveFileChecksum(dpFile: dpFile)
         if let package = jamfProInstance.findPackage(name: dpFile.name) {
             if !dryRun {

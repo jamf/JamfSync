@@ -125,6 +125,7 @@ class DataModel: ObservableObject {
                     updateDpsForSourceAndDestination()
                 }
             }
+            applyIncludeAppsAndEbooksSetting()
             loadingInProgressGroup?.leave()
             Task { @MainActor in
                 if !jamfProServersToPromptForPassword.isEmpty {
@@ -134,6 +135,16 @@ class DataModel: ObservableObject {
                 updateDpsForSourceAndDestination()
                 verifySelectedItemsStillExist()
             }
+        }
+    }
+
+    /// Sets whether each distribution point includes in-house app and eBook files, based on the user setting.
+    /// Command line processing overrides this for the source and destination with its own argument.
+    func applyIncludeAppsAndEbooksSetting() {
+        let includeAppsAndEbooks = settingsViewModel.includeAppsAndEbooks
+        for dp in dps where dp.includeAppAndEbookFiles != includeAppsAndEbooks {
+            dp.includeAppAndEbookFiles = includeAppsAndEbooks
+            dp.filesLoaded = false // The file list needs to be reloaded so it includes or excludes these files
         }
     }
 
