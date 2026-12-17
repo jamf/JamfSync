@@ -88,6 +88,20 @@ class DistributionPoint: Identifiable {
     /// Indicates if a file will be deleted by removing it from the corresponding package from the Jamf Pro server
     var deleteByRemovingPackage = false
 
+    /// The file extensions of in-house mobile device app and eBook files
+    static let appAndEbookExtensions = ["ipa", "epub", "pdf", "ibooks"]
+
+    /// Indicates whether in-house app and eBook files should be included along with packages
+    var includeAppAndEbookFiles = false
+
+    /// Indicates whether this type of distribution point can host in-house app and eBook files
+    var supportsAppAndEbookFiles = false
+
+    /// Returns whether the file is an in-house app or eBook file
+    static func isAppOrEbookFile(name: String) -> Bool {
+        return false
+    }
+
     /// Initialize the class.
     ///
     /// - Parameters:

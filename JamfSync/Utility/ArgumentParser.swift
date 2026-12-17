@@ -12,6 +12,7 @@ class ArgumentParser: NSObject {
     var removePackagesNotOnSrc = false
     var showProgress = false
     var dryRun = false
+    var includeAppsAndEbooks = false
     var someArgumentsPassed = false
     private var arguments: [String]
 

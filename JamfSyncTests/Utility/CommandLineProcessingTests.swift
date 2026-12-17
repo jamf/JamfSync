@@ -148,6 +148,36 @@ final class CommandLineProcessingTests: XCTestCase {
         XCTAssertTrue(argumentParser.dryRun, "dryRun should be true")
     }
 
+    func test_process_withIncludeAppsAndEbooks() throws {
+        // Given
+        let argumentParser = ArgumentParser(arguments: ["JamfSync", "-s", "Source DP", "-d", "Destination DP", "-ia"])
+        _ = argumentParser.processArgs()
+
+        // When
+        let result = commandLineProcessing.process(argumentParser: argumentParser)
+
+        // Then
+        XCTAssertTrue(result, "Process should return true on success")
+        XCTAssertTrue(srcDp.includeAppAndEbookFiles, "The source should include in-house app and eBook files")
+        XCTAssertTrue(dstDp.includeAppAndEbookFiles, "The destination should include in-house app and eBook files")
+    }
+
+    func test_process_withoutIncludeAppsAndEbooks_ignoresUserSetting() throws {
+        // Given
+        srcDp.includeAppAndEbookFiles = true // As if the user setting turned it on while loading
+        dstDp.includeAppAndEbookFiles = true
+        let argumentParser = ArgumentParser(arguments: ["JamfSync", "-s", "Source DP", "-d", "Destination DP"])
+        _ = argumentParser.processArgs()
+
+        // When
+        let result = commandLineProcessing.process(argumentParser: argumentParser)
+
+        // Then
+        XCTAssertTrue(result, "Process should return true on success")
+        XCTAssertFalse(srcDp.includeAppAndEbookFiles, "Only the command line argument should control this for the source")
+        XCTAssertFalse(dstDp.includeAppAndEbookFiles, "Only the command line argument should control this for the destination")
+    }
+
     func test_process_withCombinedDpName() throws {
         // Given
         let srcDpWithServer = MockDistributionPointSync(name: "JCDS")
