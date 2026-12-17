@@ -396,3 +396,77 @@ class MockDataPersistence: DataPersistence {
         return SavableItems()
     }
 }
+
+// MARK: - Include in-house apps and eBooks setting wiring
+
+final class IncludeAppsAndEbooksSettingTests: XCTestCase {
+    private let key = "includeAppsAndEbooks"
+    private var savedValue: Any?
+
+    override func setUp() {
+        super.setUp()
+        savedValue = UserDefaults.standard.object(forKey: key)
+    }
+
+    override func tearDown() {
+        if let savedValue {
+            UserDefaults.standard.set(savedValue, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        super.tearDown()
+    }
+
+    func test_userSettings_roundTripsValue() {
+        let userSettings = UserSettings()
+        userSettings.includeAppsAndEbooks = true
+        XCTAssertTrue(UserSettings().includeAppsAndEbooks)
+        XCTAssertEqual(UserDefaults.standard.object(forKey: key) as? Bool, true)
+        userSettings.includeAppsAndEbooks = false
+        XCTAssertFalse(UserSettings().includeAppsAndEbooks)
+    }
+
+    func test_userSettings_defaultsToOff() {
+        UserDefaults.standard.removeObject(forKey: key)
+        XCTAssertFalse(UserSettings().includeAppsAndEbooks)
+    }
+
+    func test_settingsViewModel_savesAndLoadsValue() {
+        let viewModel = SettingsViewModel()
+        viewModel.includeAppsAndEbooks = true
+        viewModel.saveSettings()
+
+        let reloaded = SettingsViewModel()
+        XCTAssertTrue(reloaded.includeAppsAndEbooks)
+    }
+
+    func test_dataModel_applySetting_setsFlagAndForcesReloadOnlyWhenChanged() async throws {
+        let dataModel = DataModel()
+        dataModel.firstLoad = false
+        let folderInstance = FolderInstance(name: "TestFolder", filePath: "/tmp")
+        dataModel.savableItems.items = [folderInstance]
+        dataModel.settingsViewModel.includeAppsAndEbooks = true
+        dataModel.loadingInProgressGroup = DispatchGroup()
+        folderInstance.folderDp.filesLoaded = true
+
+        // When loading finishes with the setting on
+        dataModel.loadDps()
+        XCTAssertEqual(dataModel.loadingInProgressGroup?.wait(timeout: .now() + 5), .success)
+
+        // Then the loaded distribution point includes the files and its list is flagged for reload
+        let dp = try XCTUnwrap(dataModel.findDpByCombinedName(name: "TestFolder"))
+        XCTAssertTrue(dp.includeAppAndEbookFiles)
+        XCTAssertFalse(dp.filesLoaded)
+
+        // Applying the same value again leaves a loaded list alone
+        dp.filesLoaded = true
+        dataModel.applyIncludeAppsAndEbooksSetting()
+        XCTAssertTrue(dp.filesLoaded)
+
+        // Turning the setting off flips the flag and forces a reload
+        dataModel.settingsViewModel.includeAppsAndEbooks = false
+        dataModel.applyIncludeAppsAndEbooksSetting()
+        XCTAssertFalse(dp.includeAppAndEbookFiles)
+        XCTAssertFalse(dp.filesLoaded)
+    }
+}
