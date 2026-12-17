@@ -37,6 +37,16 @@ struct SettingsView: View {
                 }
                 .toggleStyle(SwitchToggleStyle())
                 .padding([.leading, .trailing, .bottom])
+
+            Toggle("Include in-house apps and eBooks (Jamf Cloud and folders)", isOn: $settingsViewModel.includeAppsAndEbooks)
+                .onChange(of: settingsViewModel.includeAppsAndEbooks, initial: false) {
+                    settingsViewModel.saveSettings()
+                    DataModel.shared.applyIncludeAppsAndEbooksSetting()
+                    DataModel.shared.updateListViewModels()
+                }
+                .toggleStyle(SwitchToggleStyle())
+                .help("Also synchronizes in-house app (.ipa) and eBook (.epub, .pdf, .ibooks) files between Jamf Cloud distribution points and folders. Jamf Sync doesn't create app or eBook records, and Jamf Pro removes files that don't match the file name of an existing app or eBook record. These files are never deleted from the destination after synchronization.")
+                .padding([.leading, .trailing, .bottom])
         }
         .padding()
         .frame(width: 500)

@@ -12,6 +12,7 @@ See JamfSync/Resources/Jamf Sync User Guide.pdf for help running Jamf Sync, or w
 - Can treat a local file folder as a distribution point, allowing uploading and downloading of multiple packages.
 - Handles automatically creating checksums for packages.
 - Command line parameters allow for scripting synchronizations.
+- Can optionally include in-house app (.ipa) and eBook (.epub, .pdf, .ibooks) files when synchronizing between a Cloud DP (JCDS2) and a local folder. See [In-house apps and eBooks](#in-house-apps-and-ebooks).
 ## Description
 ### Settings
 - Add Jamf Pro servers and/or folders.
@@ -42,7 +43,7 @@ NOTE: Run JamfSync with no parameters first to add Jamf Pro servers and/or folde
       keychain in order to synchronize via command line arguments.
 
 Usage:
-    JamfSync [(-s | --srcDp) <name>] [(-d | --dstDp) <name>] [(-f | --forceSync)] [(-r | --removeFilesNotOnSource)] [(-rp | --removePackagesNotOnSource)] [-p | --progress]
+    JamfSync [(-s | --srcDp) <name>] [(-d | --dstDp) <name>] [(-f | --forceSync)] [(-r | --removeFilesNotOnSource)] [(-rp | --removePackagesNotOnSource)] [(-ia | --includeAppsAndEbooks)] [-p | --progress]
     JamfSync [-h | --help]
     JamfSync [-v | --version]
 
@@ -51,6 +52,7 @@ Usage:
     -f --forceSync:        Force synchronization of all files even if they appear to match on both the source and destination.
     -r --removeFilesNotOnSource:        Delete files on the destination that are not on the source. No delete is done if ommitted.
     -rp --removePackagesNotOnSource:        Delete packages on the destination's Jamf Pro instance that are not on the source. No delete is done if ommitted.
+    -ia --includeAppsAndEbooks:        Also synchronize in-house app and eBook files between Cloud DPs and folders. See "In-house apps and eBooks" below.
     -p --progress:        Show the progress of files being copied.
     -v --version:        Display the version number and build number.
     -h --help:        Shows this help text.
@@ -60,6 +62,13 @@ Examples:
     "/Applications/Jamf Sync.app/Contents/MacOS/Jamf Sync" -srcDp localSourceName -dstDp destinationSourceName --removeFilesNotOnSource --progress
     "/Applications/Jamf Sync.app/Contents/MacOS/Jamf Sync" -s "JCDS:Stage" -d "JCDS:Prod" -r -rp -p
     "/Applications/Jamf Sync.app/Contents/MacOS/Jamf Sync" -s localSourceName -d destinationSourceName
+
+## In-house apps and eBooks
+By default, Jamf Sync only synchronizes packages. Turn on "Include in-house apps and eBooks (Jamf Cloud and folders)" in Settings, or pass `--includeAppsAndEbooks` (`-ia`) on the command line, to also synchronize in-house mobile device app (.ipa) and eBook (.epub, .pdf, .ibooks) files. The command line only uses the `-ia` argument and ignores the setting, so existing scripts keep the same behavior.
+- Only Cloud DPs (JCDS2) and local folders include these files. File share DPs and other cloud DPs never do, and these files are skipped when one of those is the destination.
+- Jamf Sync doesn't create, update or delete package records for these files. Jamf Pro links each file to its existing in-house app or eBook record by file name, and removes files from the Cloud DP that don't match an existing record. So keep the file names exactly as they are.
+- These files are never deleted from the destination after synchronization, even when deleting files that aren't on the source. They can still be removed manually.
+- This can be used to move in-house apps and eBooks to a different Cloud DP for the same Jamf Pro server: synchronize from the Cloud DP to a local folder, switch the Cloud DP in Jamf Pro, and then synchronize from the local folder to the Cloud DP.
 
 ## Source Code Overview
 

@@ -105,7 +105,11 @@ struct PackageListView: View {
                     Button {
                         let panel = NSOpenPanel()
                         panel.allowsMultipleSelection = true
-                        panel.allowedFileTypes = ["pkg", "dmg", "mpkg", "zip"]
+                        var allowedFileTypes = ["pkg", "dmg", "mpkg", "zip"]
+                        if let dp = packageListViewModel.retrieveSelectedDp(), dp.acceptsAppAndEbookFiles() {
+                            allowedFileTypes += DistributionPoint.appAndEbookExtensions
+                        }
+                        panel.allowedFileTypes = allowedFileTypes
                         panel.canChooseDirectories = false
                         panel.canChooseFiles = true
                         if panel.runModal() == .OK {
@@ -186,8 +190,8 @@ struct PackageListView: View {
                 colorWhenMismatched = nil
             }
         }
-        if dataModel.settingsViewModel.allowDeletionsAfterSynchronization == .none {
-            colorWhenDeleted = nil
+        if dataModel.settingsViewModel.allowDeletionsAfterSynchronization == .none || DistributionPoint.isAppOrEbookFile(name: fileItem.dpFile.name) {
+            colorWhenDeleted = nil // In-house app and eBook files are never deleted after synchronization
         }
         switch fileItem.state {
         case .undefined:

@@ -81,6 +81,43 @@ final class Jcds2DpTests: XCTestCase {
 
     }
 
+    func test_retrieveFileList_appAndEbookFiles_excludedByDefault() throws {
+        // Given
+        addMixedFileTypesResponse()
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await jcds2Dp.retrieveFileList()
+
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+
+        // Then
+        XCTAssertEqual(jcds2Dp.dpFiles.files.map { $0.name }, ["Package.pkg"])
+    }
+
+    func test_retrieveFileList_appAndEbookFiles_includedWhenEnabled() throws {
+        // Given
+        addMixedFileTypesResponse()
+        jcds2Dp.includeAppAndEbookFiles = true
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await jcds2Dp.retrieveFileList()
+
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+
+        // Then
+        XCTAssertEqual(jcds2Dp.dpFiles.files.map { $0.name }, ["Package.pkg", "App.ipa", "Book.epub", "Manual.pdf", "Story.ibooks", "UPPERCASE.IPA"])
+        XCTAssertEqual(jcds2Dp.dpFiles.findDpFile(name: "App.ipa")?.size, 200)
+        XCTAssertEqual(jcds2Dp.dpFiles.findDpFile(name: "App.ipa")?.checksums.findChecksum(type: .MD5)?.value, "b2c3")
+    }
+
     func test_retrieveFileList_missingFileName() throws {
         // Given
         let filesRequestResponse = """
@@ -237,5 +274,22 @@ final class Jcds2DpTests: XCTestCase {
         }
         wait(for: [expectationCompleted], timeout: 5)
         XCTAssertFalse(jcds2Dp.filesLoaded)
+    }
+
+    // MARK: - Private helpers
+
+    /// Adds a file list response that contains a package, in-house app and eBook files, and a file type that is never synchronized.
+    private func addMixedFileTypesResponse() {
+        let filesRequestResponse = """
+[ { "fileName" : "Package.pkg", "length" : 100, "md5" : "a1b2" },
+  { "fileName" : "App.ipa", "length" : 200, "md5" : "b2c3" },
+  { "fileName" : "Book.epub", "length" : 300, "md5" : "c3d4" },
+  { "fileName" : "Manual.pdf", "length" : 400, "md5" : "d4e5" },
+  { "fileName" : "Story.ibooks", "length" : 500, "md5" : "e5f6" },
+  { "fileName" : "UPPERCASE.IPA", "length" : 600, "md5" : "f6a7" },
+  { "fileName" : "Notes.txt", "length" : 700, "md5" : "a7b8" } ]
+"""
+        let url: URL = mockJamfProInstance.url!.appendingPathComponent("/api/v1/jcds/files")
+        mockJamfProInstance.mockRequestsAndResponses.append(MockDataRequestResponse(url: url, httpMethod: "GET", contentType: "application/json", returnData: filesRequestResponse.data(using: .utf8)))
     }
 }
