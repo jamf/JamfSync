@@ -128,7 +128,7 @@ struct HeaderView: View {
         if let dstDp = dataModel.findDp(id: dataModel.selectedDstDpId), let srcDp = dataModel.findDp(id: dataModel.selectedSrcDpId) {
             let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
             message += " There are \(filesToRemove.count) files "
-            if filesToRemove.count == dstDp.dpFiles.files.count {
+            if dstDp.removesAllDeletableFiles(filesToRemove) {
                 warning = " WARNING: This is all of the files on the destination! Deletions cannot be undone!"
             }
             warning += packageDeletionWarning(dp: dstDp)

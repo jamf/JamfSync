@@ -352,6 +352,16 @@ class DistributionPoint: Identifiable {
         return dpFiles.files.filter { return srcDp.dpFiles.findDpFile(name: $0.name) == nil && !DistributionPoint.isAppOrEbookFile(name: $0.name) }
     }
 
+    /// Returns whether the files to remove are all of the files that synchronization can delete from this distribution point.
+    /// In-house app and eBook files are not counted, since they are never deleted.
+    ///  - Parameters:
+    ///     - filesToRemove: The files that will be removed, as returned by filesToRemove(srcDp:).
+    ///   - Returns: Returns true if no deletable files will remain, otherwise false.
+    func removesAllDeletableFiles(_ filesToRemove: [DpFile]) -> Bool {
+        let deletableFileCount = dpFiles.files.filter { !DistributionPoint.isAppOrEbookFile(name: $0.name) }.count
+        return filesToRemove.count == deletableFileCount
+    }
+
     // MARK: - Private functions
 
     private func copyFilesToDst(sourceName: String, willDownloadFiles: Bool, filesToSync: [DpFile], dstDp: DistributionPoint, jamfProInstance: JamfProInstance?, forceSync: Bool, progress: SynchronizationProgress, dryRun: Bool) async throws {

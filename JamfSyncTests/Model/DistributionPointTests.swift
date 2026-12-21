@@ -1060,6 +1060,69 @@ final class DistributionPointTests: XCTestCase {
         XCTAssertEqual(dstDp.filesDeleted.map { $0.name }, ["Package.pkg"])
     }
 
+    // MARK: - removesAllDeletableFiles tests
+
+    func test_removesAllDeletableFiles_allPackagesRemovedWithAppAndEbookFilesRemaining() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: dstDp)
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then
+        XCTAssertTrue(result)
+    }
+
+    func test_removesAllDeletableFiles_somePackagesRemain() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        srcDp.dpFiles.files.append(DpFile(name: "Package.pkg", size: 100))
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: dstDp)
+        dstDp.dpFiles.files.append(DpFile(name: "Other.pkg", size: 500))
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then
+        XCTAssertEqual(filesToRemove.map { $0.name }, ["Other.pkg"])
+        XCTAssertFalse(result)
+    }
+
+    func test_removesAllDeletableFiles_onlyAppAndEbookFilesOnDestinationMatchesEmptyDestination() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: dstDp)
+        dstDp.dpFiles.files.removeAll { $0.name == "Package.pkg" }
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then it is treated the same as an empty destination, since app and eBook files are never deleted
+        XCTAssertTrue(filesToRemove.isEmpty)
+        XCTAssertTrue(result)
+    }
+
+    func test_removesAllDeletableFiles_emptyDestinationKeepsExistingBehavior() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then the result matches the original check, which compared against every file on the destination
+        XCTAssertEqual(result, filesToRemove.count == dstDp.dpFiles.files.count)
+        XCTAssertTrue(result)
+    }
+
     // MARK: - Private helpers
 
     private func addTestAppAndEbookFiles(dp: DistributionPoint) {
