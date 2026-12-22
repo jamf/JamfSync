@@ -19,6 +19,7 @@ class Jcds2Dp: DistributionPoint, RenewTokenProtocol {
         self.jamfProInstanceId = jamfProInstanceId
         self.jamfProInstanceName = jamfProInstanceName
         self.willDownloadFiles = true
+        self.supportsAppAndEbookFiles = true // Jamf Pro serves in-house app and eBook files from the cloud distribution point
     }
 
     override func retrieveFileList(limitFileTypes: Bool = true) async throws {

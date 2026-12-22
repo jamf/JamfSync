@@ -10,6 +10,7 @@ class FolderDp: DistributionPoint {
     init(name: String, filePath: String, fileManager: FileManager? = nil) {
         super.init(name: name, fileManager: fileManager)
         self.filePath = filePath
+        self.supportsAppAndEbookFiles = true // Local folders can hold in-house app and eBook files that are downloaded from or uploaded to a cloud distribution point
     }
 
     override func showCalcChecksumsButton() -> Bool {

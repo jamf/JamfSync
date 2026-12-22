@@ -33,6 +33,10 @@ class CommandLineProcessing {
             return false
         }
 
+        // Only the command line argument controls this, so scripts don't change behavior when the user setting is changed
+        srcDp.includeAppAndEbookFiles = argumentParser.includeAppsAndEbooks
+        dstDp.includeAppAndEbookFiles = argumentParser.includeAppsAndEbooks
+
         dataModel.synchronizationInProgress = true
         let synchronizeTask = SynchronizeTask()
         let synchronizationInProgressGroup = DispatchGroup()

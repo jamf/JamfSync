@@ -837,7 +837,299 @@ final class DistributionPointTests: XCTestCase {
         XCTAssertNil(mockFileManager.dstItemCopied)
     }
 
+    // MARK: - In-house app and eBook file tests
+
+    func test_isAppOrEbookFile_appAndEbookExtensions() throws {
+        // Given
+        let fileNames = ["App.ipa", "Book.epub", "Manual.pdf", "Story.ibooks", "UPPERCASE.IPA", "Mixed Case.EPub", "Name With Spaces+Plus.pdf"]
+
+        // Then
+        for fileName in fileNames {
+            XCTAssertTrue(DistributionPoint.isAppOrEbookFile(name: fileName), fileName)
+        }
+    }
+
+    func test_isAppOrEbookFile_otherExtensions() throws {
+        // Given
+        let fileNames = ["Package.pkg", "Package.mpkg", "Image.dmg", "Package.pkg.zip", "Archive.zip", "App.ipa.zip", "ipa", "NoExtension", "Notes.txt"]
+
+        // Then
+        for fileName in fileNames {
+            XCTAssertFalse(DistributionPoint.isAppOrEbookFile(name: fileName), fileName)
+        }
+    }
+
+    func test_supportsAppAndEbookFiles_byDistributionPointType() throws {
+        // Then
+        XCTAssertFalse(dp.supportsAppAndEbookFiles)
+        XCTAssertTrue(Jcds2Dp().supportsAppAndEbookFiles)
+        XCTAssertTrue(FolderDp(name: "TestFolderDp", filePath: "/Test/Path").supportsAppAndEbookFiles)
+        XCTAssertFalse(GeneralCloudDp().supportsAppAndEbookFiles)
+        XCTAssertFalse(FileShareDp(jamfProId: 1, name: "TestFileShareDp", address: "fileshare.example.com", isMaster: false, connectionType: .smb, shareName: "CasperShare", workgroupOrDomain: "", sharePort: 445, readOnlyUsername: nil, readOnlyPassword: nil, readWriteUsername: nil, readWritePassword: nil).supportsAppAndEbookFiles)
+    }
+
+    func test_includeAppAndEbookFiles_offByDefault() throws {
+        // Then
+        XCTAssertFalse(dp.includeAppAndEbookFiles)
+        XCTAssertFalse(Jcds2Dp().includeAppAndEbookFiles)
+        XCTAssertFalse(FolderDp(name: "TestFolderDp", filePath: "/Test/Path").includeAppAndEbookFiles)
+    }
+
+    func test_isAcceptableForDp_appAndEbookFiles_excludedByDefault() throws {
+        // Given
+        let folderDp = FolderDp(name: "TestFolderDp", filePath: "/Test/Path", fileManager: mockFileManager)
+
+        // Then
+        for fileName in ["App.ipa", "Book.epub", "Manual.pdf", "Story.ibooks"] {
+            XCTAssertFalse(folderDp.isAcceptableForDp(url: URL(fileURLWithPath: "/Test/Path/" + fileName)), fileName)
+        }
+    }
+
+    func test_isAcceptableForDp_appAndEbookFiles_excludedWhenDpCannotHostThem() throws {
+        // Given
+        dp.includeAppAndEbookFiles = true
+
+        // Then
+        for fileName in ["App.ipa", "Book.epub", "Manual.pdf", "Story.ibooks"] {
+            XCTAssertFalse(dp.isAcceptableForDp(url: URL(fileURLWithPath: "/Test/Path/" + fileName)), fileName)
+        }
+    }
+
+    func test_isAcceptableForDp_appAndEbookFiles_includedWhenEnabledAndSupported() throws {
+        // Given
+        let folderDp = FolderDp(name: "TestFolderDp", filePath: "/Test/Path", fileManager: mockFileManager)
+        folderDp.includeAppAndEbookFiles = true
+
+        // Then
+        for fileName in ["App.ipa", "Book.epub", "Manual.pdf", "Story.ibooks", "UPPERCASE.IPA"] {
+            XCTAssertTrue(folderDp.isAcceptableForDp(url: URL(fileURLWithPath: "/Test/Path/" + fileName)), fileName)
+        }
+    }
+
+    func test_isAcceptableForDp_packagesUnchangedWhenAppAndEbookFilesIncluded() throws {
+        // Given
+        let folderDp = FolderDp(name: "TestFolderDp", filePath: "/Test/Path", fileManager: mockFileManager)
+        folderDp.includeAppAndEbookFiles = true
+
+        // Then
+        for fileName in ["Package.pkg", "Package.mpkg", "Image.dmg", "Package.pkg.zip", "Package.mpkg.zip"] {
+            XCTAssertTrue(folderDp.isAcceptableForDp(url: URL(fileURLWithPath: "/Test/Path/" + fileName)), fileName)
+        }
+        for fileName in ["Archive.zip", "Notes.txt"] {
+            XCTAssertFalse(folderDp.isAcceptableForDp(url: URL(fileURLWithPath: "/Test/Path/" + fileName)), fileName)
+        }
+    }
+
+    func test_isAcceptableForDp_appOrEbookDirectoryExcluded() throws {
+        // Given
+        let folderDp = FolderDp(name: "TestFolderDp", filePath: "/Test/Path", fileManager: mockFileManager)
+        folderDp.includeAppAndEbookFiles = true
+        mockFileManager.fileExistsResponseProvider = { _, isDirectory in
+            isDirectory?.pointee = true
+            return true
+        }
+
+        // Then
+        XCTAssertFalse(folderDp.isAcceptableForDp(url: URL(fileURLWithPath: "/Test/Path/Folder.ipa")))
+    }
+
+    func test_copyFiles_appAndEbookFiles_noPackageRecords() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: srcDp)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        dstDp.supportsAppAndEbookFiles = true
+        dstDp.includeAppAndEbookFiles = true
+        let jamfProInstance = MockJamfProInstance()
+        let synchronizationProgress = SynchronizationProgress()
+        synchronizationProgress.printToConsole = true // Not as testable otherwise since it does it in the main thread, which may not happen until after the test is completed
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await srcDp.copyFiles(selectedItems: [], dstDp: dstDp, jamfProInstance: jamfProInstance, forceSync: false, progress: synchronizationProgress, dryRun: false)
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+
+        // Then
+        XCTAssertEqual(dstDp.transferItems.map { $0.srcFile.name }, ["Package.pkg", "App.ipa", "Book.epub"])
+        XCTAssertEqual(jamfProInstance.filesAdded.map { $0.name }, ["Package.pkg"])
+        XCTAssertEqual(jamfProInstance.packagesUpdated.count, 0)
+    }
+
+    func test_copyFiles_appAndEbookFiles_existingPackageWithSameNameNotUpdated() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        srcDp.dpFiles.files = [DpFile(name: "App.ipa", size: 200)]
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        dstDp.supportsAppAndEbookFiles = true
+        dstDp.includeAppAndEbookFiles = true
+        let jamfProInstance = MockJamfProInstance()
+        jamfProInstance.packages = packagesFromDpFiles(dpFiles: srcDp.dpFiles.files)
+        let synchronizationProgress = SynchronizationProgress()
+        synchronizationProgress.printToConsole = true
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await srcDp.copyFiles(selectedItems: [], dstDp: dstDp, jamfProInstance: jamfProInstance, forceSync: false, progress: synchronizationProgress, dryRun: false)
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+
+        // Then
+        XCTAssertEqual(dstDp.transferItems.count, 1)
+        XCTAssertEqual(jamfProInstance.filesAdded.count, 0)
+        XCTAssertEqual(jamfProInstance.packagesUpdated.count, 0)
+    }
+
+    func test_copyFiles_appAndEbookFiles_skippedWhenDstCannotHostThem() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: srcDp)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        let synchronizationProgress = SynchronizationProgress()
+        synchronizationProgress.printToConsole = true
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await srcDp.copyFiles(selectedItems: [], dstDp: dstDp, jamfProInstance: nil, forceSync: false, progress: synchronizationProgress, dryRun: false)
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+
+        // Then
+        XCTAssertEqual(dstDp.transferItems.map { $0.srcFile.name }, ["Package.pkg"])
+    }
+
+    func test_copyFiles_selectedAppAndEbookFiles_skippedWhenDstCannotHostThem() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: srcDp)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        dstDp.includeAppAndEbookFiles = true // Enabled, but this kind of distribution point can't host them
+        let synchronizationProgress = SynchronizationProgress()
+        synchronizationProgress.printToConsole = true
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await srcDp.copyFiles(selectedItems: srcDp.dpFiles.files, dstDp: dstDp, jamfProInstance: nil, forceSync: true, progress: synchronizationProgress, dryRun: false)
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+
+        // Then
+        XCTAssertEqual(dstDp.transferItems.map { $0.srcFile.name }, ["Package.pkg"])
+    }
+
+    func test_filesToRemove_excludesAppAndEbookFiles() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: dstDp)
+        dstDp.dpFiles.files.append(DpFile(name: "Manual.PDF", size: 400))
+
+        // When
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // Then
+        XCTAssertEqual(filesToRemove.map { $0.name }, ["Package.pkg"])
+    }
+
+    func test_deleteFilesNotOnSource_appAndEbookFilesNotDeleted() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        dstDp.supportsAppAndEbookFiles = true
+        dstDp.includeAppAndEbookFiles = true
+        addTestAppAndEbookFiles(dp: dstDp)
+        let synchronizationProgress = SynchronizationProgress()
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await dstDp.deleteFilesNotOnSource(srcDp: srcDp, progress: synchronizationProgress, dryRun: false)
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+
+        // Then
+        XCTAssertEqual(dstDp.filesDeleted.map { $0.name }, ["Package.pkg"])
+    }
+
+    // MARK: - removesAllDeletableFiles tests
+
+    func test_removesAllDeletableFiles_allPackagesRemovedWithAppAndEbookFilesRemaining() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: dstDp)
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then
+        XCTAssertTrue(result)
+    }
+
+    func test_removesAllDeletableFiles_somePackagesRemain() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        srcDp.dpFiles.files.append(DpFile(name: "Package.pkg", size: 100))
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: dstDp)
+        dstDp.dpFiles.files.append(DpFile(name: "Other.pkg", size: 500))
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then
+        XCTAssertEqual(filesToRemove.map { $0.name }, ["Other.pkg"])
+        XCTAssertFalse(result)
+    }
+
+    func test_removesAllDeletableFiles_onlyAppAndEbookFilesOnDestinationMatchesEmptyDestination() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        addTestAppAndEbookFiles(dp: dstDp)
+        dstDp.dpFiles.files.removeAll { $0.name == "Package.pkg" }
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then it is treated the same as an empty destination, since app and eBook files are never deleted
+        XCTAssertTrue(filesToRemove.isEmpty)
+        XCTAssertTrue(result)
+    }
+
+    func test_removesAllDeletableFiles_emptyDestinationKeepsExistingBehavior() throws {
+        // Given
+        let srcDp = MockDistributionPoint(name: "TestSrcDp", fileManager: mockFileManager)
+        let dstDp = MockDistributionPoint(name: "TestDstDp", fileManager: mockFileManager)
+        let filesToRemove = dstDp.filesToRemove(srcDp: srcDp)
+
+        // When
+        let result = dstDp.removesAllDeletableFiles(filesToRemove)
+
+        // Then the result matches the original check, which compared against every file on the destination
+        XCTAssertEqual(result, filesToRemove.count == dstDp.dpFiles.files.count)
+        XCTAssertTrue(result)
+    }
+
     // MARK: - Private helpers
+
+    private func addTestAppAndEbookFiles(dp: DistributionPoint) {
+        dp.dpFiles.files.append(DpFile(name: "Package.pkg", size: 100))
+        dp.dpFiles.files.append(DpFile(name: "App.ipa", size: 200))
+        dp.dpFiles.files.append(DpFile(name: "Book.epub", size: 300))
+    }
 
     private func findLogMessage(messageString: String) -> LogMessage? {
         return logMessages.first { $0.message == messageString }

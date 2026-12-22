@@ -81,6 +81,40 @@ final class FolderDpTests: XCTestCase {
         wait(for: [expectationCompleted], timeout: 5)
     }
 
+    func test_retrieveFileList_appAndEbookFiles_excludedByDefault() throws {
+        // Given
+        addMixedFileTypesToDirectory()
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await folderDp.retrieveFileList()
+
+            // Then
+            XCTAssertEqual(folderDp.dpFiles.files.map { $0.name }, ["Package.pkg"])
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+    }
+
+    func test_retrieveFileList_appAndEbookFiles_includedWhenEnabled() throws {
+        // Given
+        addMixedFileTypesToDirectory()
+        folderDp.includeAppAndEbookFiles = true
+
+        let expectationCompleted = XCTestExpectation()
+        Task {
+            // When
+            try await folderDp.retrieveFileList()
+
+            // Then
+            XCTAssertEqual(folderDp.dpFiles.files.map { $0.name }, ["Package.pkg", "App.ipa", "Book.epub", "Manual.pdf", "Story.ibooks"])
+            XCTAssertEqual(folderDp.dpFiles.findDpFile(name: "App.ipa")?.size, 200)
+            expectationCompleted.fulfill()
+        }
+        wait(for: [expectationCompleted], timeout: 5)
+    }
+
     // MARK: - deleteFile tests
 
     func test_deleteFile()  throws {
@@ -140,5 +174,15 @@ final class FolderDpTests: XCTestCase {
         XCTAssertEqual(mockFileManager.dstItemCopied, URL(fileURLWithPath: "/dst/path/fileName.pkg"))
         XCTAssertEqual(synchronizationProgress.currentFileSizeTransferred, 123456789)
         XCTAssertEqual(synchronizationProgress.currentTotalSizeTransferred, 123458023)
+    }
+
+    // MARK: - Private helpers
+
+    /// Puts a package, in-house app and eBook files, and a file type that is never synchronized in the mock directory.
+    private func addMixedFileTypesToDirectory() {
+        let path = "/Path/"
+        let fileNames = ["Package.pkg", "App.ipa", "Book.epub", "Manual.pdf", "Story.ibooks", "Notes.txt"]
+        mockFileManager.directoryContents = fileNames.map { URL(fileURLWithPath: path + $0) }
+        mockFileManager.fileAttributes = [path + "Package.pkg" : [.size : Int64(100)], path + "App.ipa" : [.size : Int64(200)]]
     }
 }

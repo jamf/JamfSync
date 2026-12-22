@@ -508,6 +508,56 @@ final class ArgumentParserTests: XCTestCase {
         XCTAssertEqual(parser.dstDp, "Dest!&*()")
     }
 
+    // MARK: - includeAppsAndEbooks tests
+
+    func test_processArgs_includeAppsAndEbooks_shortForm() throws {
+        // Given
+        let parser = ArgumentParser(arguments: ["ProgramName", "-s", "Src", "-d", "Dst", "-ia"])
+
+        // When
+        let result = parser.processArgs()
+
+        // Then
+        XCTAssertTrue(result)
+        XCTAssertTrue(parser.includeAppsAndEbooks)
+    }
+
+    func test_processArgs_includeAppsAndEbooks_longForm() throws {
+        // Given
+        let parser = ArgumentParser(arguments: ["ProgramName", "-s", "Src", "-d", "Dst", "--includeAppsAndEbooks"])
+
+        // When
+        let result = parser.processArgs()
+
+        // Then
+        XCTAssertTrue(result)
+        XCTAssertTrue(parser.includeAppsAndEbooks)
+    }
+
+    func test_processArgs_includeAppsAndEbooks_noPrefix() throws {
+        // Given
+        let parser = ArgumentParser(arguments: ["ProgramName", "-s", "Src", "-d", "Dst", "-includeAppsAndEbooks"])
+
+        // When
+        let result = parser.processArgs()
+
+        // Then
+        XCTAssertTrue(result)
+        XCTAssertTrue(parser.includeAppsAndEbooks)
+    }
+
+    func test_processArgs_includeAppsAndEbooks_offWhenNotPassed() throws {
+        // Given
+        let parser = ArgumentParser(arguments: ["ProgramName", "-s", "Src", "-d", "Dst", "-f", "-r"])
+
+        // When
+        let result = parser.processArgs()
+
+        // Then
+        XCTAssertTrue(result)
+        XCTAssertFalse(parser.includeAppsAndEbooks)
+    }
+
     // MARK: - Default values tests
 
     func test_initialState_allFlagsFalse() throws {
